@@ -1,0 +1,208 @@
+📘 CONTEXTO DEL PROYECTO — Hackathon IA PUCP 2026 (Componente Kaggle)
+1. Resumen Ejecutivo
+Este proyecto es la mitad de modelo de la Hackathon IA PUCP 2026. El objetivo es entrenar un modelo de IA que actúe como un super-resolutor climático: recibe el pronóstico global GFS (baja resolución, ~27 km) y debe predecir la salida del modelo físico regional WRF (alta resolución, 3 km) para la Cordillera Blanca, Áncash.
+
+Entrada: "Imagen" borrosa de 17 × 13 × 4 (GFS).
+
+Salida: "Imagen" nítida de 70 × 35 × 4 (WRF).
+
+Variables: Humedad relativa (RH), Temperatura (T), Viento U y Viento V.
+
+Input extra: DEM (Modelo Digital de Elevación) de 70 × 35.
+
+Métrica: Skill score respecto a la climatología (1.0 = perfecto, 0.0 = climatología).
+
+⚠️ Regla clave: El modelo debe entrenarse solo con la data oficial de Kaggle. En el producto (la otra mitad del reto), se usará el GFS real de Open-Meteo como entrada, pero sin reentrenar.
+
+2. Problema Técnico
+Física del problema: La temperatura baja ~4 °C por cada 1,000 m de altura. El relieve (DEM) es el input más importante después del GFS.
+
+Tipo de tarea: Super-resolución espacial con física involucrada (no es solo visión por computadora, el DEM manda).
+
+Reto: Convertir un pronóstico de 27 km en uno de 3 km en una fracción de segundo (lo que a WRF le toma horas).
+
+3. Datos Disponibles (Archivos .npz)
+train.npz (~110 MB)
+Array	Shape	Descripción
+X	(2935, 17, 13, 4)	Input GFS (float32)
+Y	(2935, 70, 35, 4)	Target WRF (float32)
+times	(2935,)	Timestamps 'YYYYMMDDHH' en UTC
+Periodo: 18 feb – 30 jun 2024.
+
+Huecos: Hay horas/días sin datos (21-25 mar, 24-27 abr, 31 may, 22 jun, 1 jul, 31 jul, horas sueltas). Revisar times antes de asumir continuidad horaria.
+
+test.npz (~1.4 MB)
+Array	Shape	Descripción
+X	(792, 17, 13, 4)	Input GFS
+times	(792,)	Timestamps
+Periodo: 2 jul – 4 ago 2024.
+
+Nota: Trae todas las horas para usar como contexto (t-1, t-2), pero solo se evalúan las horas 00, 03, 06, 09, 12, 15, 18 y 21 UTC.
+
+static.npz (~10 KB)
+Array	Shape	Descripción
+dem	(70, 35)	Elevación en metros (~115 m a ~5,780 m)
+wrf_lats, wrf_lons	(70,), (35,)	Coordenadas grilla WRF
+gfs_lats, gfs_lons	(17,), (13,)	Coordenadas grilla GFS
+vars	(4,)	['RH', 'T', 'U', 'V']
+sample_submission.csv (~26 MB)
+Formato exacto de envío, lleno con climatología (score = 0.0).
+
+4. Orientación de Grillas (¡CRÍTICO!)
+GFS (X): Fila 0 = Norte, Columna 0 = Oeste.
+
+WRF (Y) y DEM: Fila 0 = Sur, Columna 0 = Oeste.
+
+Para graficar Y o DEM con el norte arriba: usar np.flipud(...).
+
+Coordenadas
+Grilla	Latitud	Longitud	Resolución
+GFS	−7.25 a −11.25	−79.00 a −76.00	0.25° (~27 km)
+WRF	−10.26 a −8.40	−78.03 a −77.10	3 km
+La grilla GFS cubre ~1° de margen alrededor (costa, Amazonía). La WRF queda centrada.
+
+5. Variables (Último eje de X y Y, siempre en este orden)
+Índice	Variable	Descripción	Unidad	Rango típico en Y (p1–p99)
+0	RH	Humedad relativa a 2 m	% (0–100)	17 – 100
+1	T	Temperatura a 2 m	Kelvin (°C = K − 273.15)	272 – 296 K (−1 a 23 °C)
+2	U	Viento 10 m, oeste→este	m/s (+ = este)	−8.5 a 6.8
+3	V	Viento 10 m, sur→norte	m/s (+ = norte)	−7.5 a 6.1
+Velocidad del viento: sqrt(U² + V²).
+
+6. Tiempo y Validación
+Zona horaria: Todo en UTC. Perú = UTC − 5.
+
+Ciclo diario: T° mínima ~11 UTC (6 a.m.), máxima ~19 UTC (2 p.m.).
+
+Sugerencia de features temporales: Usar horas t-2, t-1, t del GFS para predecir WRF en t. Si falta una hora previa, repetir la más cercana.
+
+Validación: Usar corte temporal (ej. últimas 2 semanas de junio). NO usar split aleatorio (horas consecutivas son casi idénticas → validación demasiado optimista).
+
+7. Métrica de Evaluación
+Skill score respecto a la climatología:
+
+text
+score = 1 − ( RMSE_RH / 25.360 + RMSE_T / 2.0652 + RMSE_U / 2.6776 + RMSE_V / 2.0876 ) / 4
+Mayor es mejor.
+
+0.0 = igual que la climatología.
+
+0.3 = 30% menos error que la climatología.
+
+1.0 = predicción perfecta.
+
+Las 4 variables pesan lo mismo (aunque tengan unidades distintas).
+
+Leaderboards
+Público: ~30% de los días del test (visible durante la competencia).
+
+Privado: ~70% restante (se revela al cierre, es el resultado final).
+
+Límite: 5 submissions/día. Al cierre, elegir 2 finales.
+
+⚠️ No optimizar solo para el leaderboard público.
+
+8. Formato de Envío (CSV)
+Una fila por píxel de cada hora evaluada: 646,800 filas + encabezado.
+
+Columnas: id,RH,T,U,V
+
+Formato del id: YYYYMMDDHH_fila_columna (hora en UTC).
+
+fila: 00 a 69 (00 = sur).
+
+columna: 00 a 34 (00 = oeste).
+
+Unidades: RH en %, T en Kelvin, U y V en m/s.
+
+Tamaño: ~30 MB (se puede subir .zip).
+
+Plantilla: sample_submission.csv tiene todos los ids en orden.
+
+Ejemplo:
+csv
+id,RH,T,U,V
+2024070200_00_00,82.66,293.21,-0.21,3.44
+2024070200_00_01,79.86,293.20,0.05,3.13
+...
+Código para pasar de array a CSV (mencionado en el starter notebook):
+python
+# P: shape (792, 70, 35, 4) de predicciones
+# El starter notebook tiene el código listo para esto.
+9. Baseline y Referencias
+Modelo	Score (test completo)
+Climatología (sample_submission.csv)	0.000
+Starter notebook de referencia	~0.40
+Predicción perfecta	1.000
+10. Estrategia Sugerida para el Modelo
+Arquitectura: CNN de super-resolución (U-Net, SRCNN, ESRGAN adaptado) o Vision Transformer. La entrada es 17×13×4 + DEM (70×35), la salida es 70×35×4.
+
+Features temporales: Apilar t-2, t-1, t como canales adicionales (pasar de 4 a 12 canales de entrada).
+
+Incorporar DEM: Concatenar el DEM (redimensionado o interpolado) a la entrada o usarlo como canal extra en las capas profundas. La física del problema lo exige.
+
+Normalización: Estandarizar por variable (T en Kelvin, RH en %, vientos en m/s). Usar las medias/desviaciones del train.
+
+Loss function: MSE o MAE ponderado por variable (recordar que la métrica es un promedio de RMSE normalizados). Considerar una loss que aproxime el skill score.
+
+Validación: Corte temporal (ej. últimas 2 semanas de junio). No aleatorio.
+
+Data augmentation: No aplicar flips horizontales/verticales a ciegas (la física del relieve importa). Solo si se preserva la coherencia geográfica.
+
+Post-procesamiento: Clipear valores a rangos físicos (RH 0–100, T > 0 K, etc.).
+
+11. Uso de la Data (Legal)
+Solo para esta competencia y fines académicos no comerciales.
+
+No redistribuir.
+
+Para el reto de Kaggle, solo se puede usar esta data (entrenar y predecir).
+
+Cita obligatoria (si se usa fuera de la competencia):
+Carhuancho, C., Villanueva, E., Yarlequé, C., Principe, RE, & Castromonte, M. (2025). Generación de datos climáticos de alta resolución en los Andes mediante inteligencia artificial: Una alternativa ligera al modelo WRF. Artificial Intelligence in Geosciences, 6, 100143. https://doi.org/10.1016/j.aiig.2025.100143
+
+12. Fuentes de la Data
+Target (WRF): Simulaciones WRF v4.5 del proyecto AIRE-ANDINO (PUCP), dominio de 3 km sobre la Cordillera Blanca.
+
+Input (GFS): Pronóstico GFS de NOAA, obtenido vía Open-Meteo.
+
+Relieve: SRTM de NASA (30 m), promediado a 3 km.
+
+Nota: La organización eliminó 7 horas del WRF duplicadas.
+
+13. Código Base (Starter)
+Cargar datos:
+
+python
+import numpy as np
+
+tr = np.load('train.npz')
+X_train = tr['X']       # (2935, 17, 13, 4)  float32
+Y_train = tr['Y']       # (2935, 70, 35, 4)  float32
+t_train = tr['times']   # (2935,)            str
+
+te = np.load('test.npz')
+X_test = te['X']        # (792, 17, 13, 4)   float32
+t_test = te['times']    # (792,)
+
+st = np.load('static.npz')
+dem = st['dem']                              # (70, 35)
+wrf_lats, wrf_lons = st['wrf_lats'], st['wrf_lons']
+gfs_lats, gfs_lons = st['gfs_lats'], st['gfs_lons']
+vars_ = st['vars']                           # ['RH', 'T', 'U', 'V']
+Orientación: Recordar np.flipud(dem) y np.flipud(Y) para graficar con norte arriba.
+
+El starter notebook ya implementa todo lo descrito y lleva de cero a la primera submission.
+
+14. Recordatorios Finales para Cursor
+✅ El modelo se entrena solo con train.npz.
+
+✅ La validación debe ser temporal, no aleatoria.
+
+✅ El DEM es input clave (física: −4 °C por 1,000 m).
+
+✅ La métrica normaliza por variable; no ignorar vientos por tener menor magnitud.
+
+✅ El envío final son 2 submissions elegidas al cierre.
+
+✅ El producto (otra mitad del reto) usará este modelo con GFS real de Open-Meteo, sin reentrenar.

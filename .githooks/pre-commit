@@ -1,0 +1,4 @@
+#!/bin/sh
+# Bloquea commits con patrones anti-malware / configs sospechosos.
+set -e
+node scripts/security-scan.mjs --staged

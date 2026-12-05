@@ -1,0 +1,154 @@
+Actúa como un ingeniero frontend senior y diseñador de producto. Construye el frontend completo de "Wayra" (app web, no la landing). Código listo para producción, TypeScript estricto, sin `any`. El scaffold de Next.js ya existe y las dependencias están instaladas: no lo recrees, llena los archivos.
+
+# 0. REGLA CLAVE: QUÉ SE MUESTRA Y QUÉ NO
+La interfaz opera el PRODUCTO. NO debe mostrar en ninguna parte (UI, title, meta, footer): nombre de hackathon, organizadores, mentores, jurado, rúbrica, premios, fechas de evento ni la palabra "reto". La sección 1 es contexto interno.
+Referencias visuales: se toman PATRONES de layout (mapa operativo, paneles flotantes, línea de tiempo, asistente con acciones propuestas). NO copies marcas, logos, nombres ("Howard", "[Q]") ni textos de esas referencias.
+
+# 1. CONTEXTO INTERNO
+- Wayra: modelo de IA de downscaling. Convierte el pronóstico global GFS (17×13, ~27 km) en mapas de 70×35 celdas a 3 km para RH, T, U y V, usando el relieve (DEM).
+- Zona válida: Cordillera Blanca, Áncash. Bounds: lat -10.26 a -8.40, lon -78.03 a -77.10. Fuera de esa caja el modelo no es válido y la app lo dice.
+- Grilla Wayra: fila 0 = SUR, columna 0 = OESTE. Grilla GFS: fila 0 = NORTE, columna 0 = OESTE. Para dibujar con el norte arriba hay que invertir filas de Wayra. Cúbrelo con test.
+- Usuario: andinistas y guías. Decisión: si se sube o no, y a qué hora.
+- El frontend NO ejecuta ningún modelo de IA. El modelo de downscaling corre en el backend (job cada 6 h) y publica resultados; el asistente LLM corre en el backend. El frontend lee resultados y envía mensajes de chat.
+- Sin login ni registro. Sesión anónima.
+
+# 2. IDENTIDAD Y TONO
+Producto Wayra (quechua: "viento"), equipo Kairox. Tono andino, sobrio, preciso, frases cortas, es-PE. Estructura lista para otro idioma, sin implementarlo.
+Honestidad: no inventes datos, métricas ni umbrales; lo no definido es "PENDIENTE" en data/. El frontend NUNCA calcula ni reetiqueta riesgo: muestra `risk_score` y `risk_level` que llegan de la fuente de datos.
+Aviso permanente y discreto en toda pantalla con pronósticos: "Información orientativa. No reemplaza el criterio de un guía ni los avisos oficiales."
+
+# 3. STACK
+- Next.js App Router + React + TypeScript strict. Tailwind 3 con design tokens.
+- MapLibre GL JS + react-map-gl (import desde "react-map-gl/maplibre"), con dynamic import (ssr: false). Sin Leaflet ni librerías de heatmap.
+- TanStack Query (caché, loading, error). Sin Redux. El estado de vista (variable, hora, zona, cima, capas) vive en la URL (search params) para enlaces compartibles.
+- Zod valida TODA respuesta externa. Recharts para series. Framer Motion solo en entradas. cmdk para el buscador Ctrl K. lucide-react para íconos.
+- ESLint (jsx-a11y) + Prettier. Scripts: dev, build, lint, typecheck, test. Vitest + Testing Library.
+
+# 4. MODO MOCK PRIMERO (frontend sin backend)
+- NEXT_PUBLIC_DATA_MODE = "mock" | "live" (por defecto "mock").
+- Interfaz `DataSource` en lib/data-source/types.ts:
+  getPeaks(), getDistricts() , getLatestRun(), getPeakForecasts(peakId, runId), getDistrictForecasts(runId, validTime), getGrid(validTime), getFieldReports(peakId), createFieldReport(input), getChatHistory(sessionId), sendChatMessage(input), getHealth()
+- Adaptadores: lib/data-source/mock.ts (completo) y lib/data-source/live.ts (stub tipado con TODO: Supabase + FastAPI, NO lo implementes). Factory `getDataSource()`.
+- Componentes, hooks y Query SOLO hablan con `DataSource`. Ningún componente importa Supabase ni hace fetch directo. En mock no inicialices Supabase; la sesión anónima es un UUID en memoria.
+- Mocks realistas, marcados "datos de ejemplo":
+  * 6 cimas de la Cordillera Blanca con coordenadas DENTRO de los bounds, marcadas "PENDIENTE de verificar".
+  * Distritos reales desde /data/distritos_cordillera_blanca.geojson (propiedades IDDIST y NOMBDIST; valida con Zod; muestra la fuente en el mapa: "Límites: INEI 2007 / MINAM (referencial)").
+  * Un run con 48 horas consecutivas. Por hora: grilla Wayra 70×35 procedural (relieve sintético, ~-4 °C por 1000 m, ciclo diario con mínimo ~6 a. m. y máximo ~2 p. m. hora Perú, viento coherente con U/V, RH inversa a T) y grilla GFS 17×13 derivada de promediar la de Wayra, con las orientaciones del contrato.
+  * district_forecasts y peak_forecasts con risk_score y risk_level PRE-ETIQUETADOS. Distritos con cobertura < 30 %: sin pronóstico (se muestran en gris con "Sin cobertura del modelo").
+  * 8 reportes de campo y 4 mensajes de chat de ejemplo. Latencia simulada 300–800 ms y 5 % de error si NEXT_PUBLIC_MOCK_ERRORS=true.
+  * El asistente mock responde con plantillas armadas SOLO con números del mock, etiquetadas "Respuesta de ejemplo (modo mock)". No simules un LLM.
+- Badge discreto "MODO DEMO · datos de ejemplo" en el shell mientras el modo sea mock.
+
+# 5. CONTRATOS DE DATOS (la frontera con el backend; no los cambies)
+## 5.1 Tablas (lectura pública)
+- peaks(id, name, lat, lon, elevation_m, zone)
+- forecast_runs(id, gfs_run_time, created_at, model_version, status)
+- forecast_grids(id, run_id, valid_time, storage_path)
+- peak_forecasts(id, run_id, peak_id, valid_time, temp_c, rh, wind_ms, wind_dir, wind_chill_c, gfs_temp_c, risk_score 0-100, risk_level 'bajo'|'medio'|'alto')
+- district_forecasts(id, run_id, district_id /*IDDIST*/, valid_time, temp_mean_c, temp_min_c, temp_max_c, rh_mean, wind_mean_ms, wind_max_ms, risk_score 0-100, risk_level, coverage_pct)
+- field_reports(id, peak_id, observed_at, temp_c, wind_ms, notes, created_at)
+- chat_messages(id, session_id, role, content, created_at)
+"Último run" = forecast_runs más reciente con status 'ok'.
+## 5.2 Grilla por hora (JSON)
+{ valid_time (ISO UTC), bounds{lat_min,lat_max,lon_min,lon_max},
+  wayra{shape:[70,35], row0:"south", col0:"west", temp_c, rh, u, v : number[][]},
+  gfs{shape:[17,13], row0:"north", col0:"west", lat_min:-11.25, lat_max:-7.25, lon_min:-79, lon_max:-76, temp_c, rh, u, v : number[][]},
+  dem?: number[][] (70×35, fila 0 = sur) }
+Unidades: °C, %, m/s. Zod verifica que las dimensiones coincidan con shape.
+## 5.3 Asistente (backend)
+POST /assistant/chat  body {session_id, peak_id?, district_id?, message}
+ response { reply: string, sources?: {peak_id?: string, district_id?: string, valid_time: string}[],
+            proposed_action?: { type: 'create_field_report'|'open_peak'|'show_on_map', label: string, payload: object } }
+GET /health → { status:"ok", model_version:string }
+Si falla o tarda > 15 s: mensaje claro y botón Reintentar; nunca texto inventado.
+Documenta estos tipos en types/domain.ts.
+
+# 6. ARQUITECTURA
+src/
+  app/ layout.tsx, page.tsx (redirige a /app)
+    app/ layout.tsx (shell) · page.tsx (Mapa) · cumbres/page.tsx · cumbres/[id]/page.tsx · campo/page.tsx · asistente/page.tsx · modelo/page.tsx
+  features/
+    map/ components(OperationalMap, HeatLayer, DistrictLayer, RiskPanel, DistrictRanking, AlertsPanel, LayerSwitcher, BaseStyleSwitcher, TimelineBar, CompareSlider, Legend, CellTooltip), hooks/, lib/(grid.ts, colorScales.ts, zonalStats.ts, bounds.ts)
+    peaks/ components(PeakList, PeakCard, PeakDetail, RiskBadge, DeparturePlanner, HourlyChart), hooks/
+    reports/ components(ReportForm, ReportHistory, ModelVsReality), hooks/
+    assistant/ components(ChatWindow, MessageBubble, ProposedActionCard, SourcesList, VoiceInput, SuggestedQuestions), hooks/
+    model-info/ components(HowItWorks, MetricsCard, Limitations)
+  components/ layout(AppShell, IconRail, MobileTabBar, TopBar, CommandPalette, StaleDataBanner, Disclaimer, ModeBadge) · ui(Button, Card, Panel, Badge, Tabs, Skeleton, EmptyState, ErrorState, Tooltip, Gauge, Sparkline)
+  lib/ data-source/(types, mock, live, index), cn.ts, format.ts, units.ts, constants.ts
+  types/ domain.ts, schemas.ts
+  data/ copy.ts, model-info.ts
+public/data/distritos_cordillera_blanca.geojson · public/fallback/
+Un componente por archivo, props tipadas, sin textos ni cifras hardcodeados en JSX. Lógica pura en lib/ y probada sin React.
+
+# 7. MÓDULOS
+
+## 7.1 MAPA OPERATIVO (/app) — crítico
+Mapa a pantalla completa con paneles flotantes (vidrio oscuro, borde fino, radio grande):
+- Barra superior central: conmutador "Mapa | Satélite" y botón "Capas". Mapa oscuro sin API key; satélite con Esri World Imagery; atribución siempre visible. Pitch y relieve opcionales.
+- Capas (LayerSwitcher): Temperatura, Humedad, Viento (flechas desde U/V), Riesgo por distrito. Control de opacidad. Estado en la URL.
+- HeatLayer: grilla 70×35 dibujada en canvas con la escala de color, filas invertidas (fila 0 = sur), añadida como capa image/canvas anclada a las 4 esquinas de los bounds. Toggle de remuestreo linear/nearest ("ver celdas reales").
+- DistrictLayer: GeoJSON con promoteId=IDDIST; hover y selección con feature-state; relleno por risk_score del distrito y de la hora activa, con la cifra del índice como etiqueta sobre cada distrito. Distritos sin cobertura en gris con trama. Riesgo siempre con número, texto e ícono, nunca solo color (apto para daltonismo).
+- RiskPanel (izquierda, arriba): zona seleccionada (distrito o cima), índice 0–100 en grande con barra de gradiente y marcador (etiquetas "Bajo" a "Alto"), nivel con RiskBadge, variación frente a las próximas horas y sparkline de las próximas 48 h.
+- DistrictRanking (izquierda, abajo): lista de distritos ordenada por risk_score con punto de color, nombre y cifra; clic centra el mapa y selecciona. Muestra estadísticas (media, mín, máx de T, viento y RH) de la hora activa.
+- AlertsPanel (derecha): "Alertas activas" = horas próximas (48 h) con risk_level 'alto' agrupadas por zona, tomadas tal cual de los datos (NO calcules riesgo). Cada alerta: zona, nivel, hora de inicio, botón "Ver en mapa". Estado vacío: "Sin alertas altas en las próximas 48 h".
+- TimelineBar (abajo): bloques por hora coloreados por riesgo de la zona seleccionada, botón play/pausa que anima el mapa hora a hora, selector de velocidad, rango 24 h / 48 h y botón "Ahora". Horas en hora de Perú (UTC−5). Operable con flechas de teclado y con aria-valuetext.
+- CompareSlider: modo "GFS 27 km | Wayra 3 km" arrastrable, mismo encuadre y variable. Es la pieza central de la demo. Accesible por teclado y táctil.
+- CellTooltip: valor de la celda, coordenadas y elevación (si hay DEM).
+- Clic fuera de bounds: "Wayra solo cubre la Cordillera Blanca".
+- Móvil: los paneles pasan a bottom sheets arrastrables; mapa usable con una mano.
+
+## 7.2 CUMBRES (/app/cumbres, /app/cumbres/[id]) — crítico
+- PeakList: tarjetas con RiskBadge del próximo periodo, ordenables por nombre, altitud o riesgo.
+- PeakDetail: nombre, altitud, zona, mini mapa, valores actuales (T, sensación térmica, viento con dirección, RH). Nota honesta: elevación de la celda del modelo vs altitud de la cima.
+- DeparturePlanner: elige hora de salida y duración (por ejemplo 8 h) y muestra el riesgo hora a hora; resalta la ventana más favorable agrupando horas consecutivas 'bajo' ya etiquetadas; permite comparar DOS horarios lado a lado ("Salir 03:00" vs "Salir 06:00") con el peor nivel de riesgo y el viento máximo de cada tramo. Solo usa datos precalculados; sin probabilidades ni simulaciones inventadas.
+- HourlyChart (Recharts): T, sensación térmica y viento; en T, GFS vs Wayra.
+- Botón "Preguntar al asistente sobre esta cima" → /app/asistente?peak=ID.
+
+## 7.3 CAMPO (/app/campo) — medio
+- ReportForm: cima, fecha y hora, temperatura, viento, notas; Zod, límites de longitud, honeypot. Acepta prefill desde una acción propuesta del asistente.
+- ReportHistory y ModelVsReality: compara lo observado con peak_forecasts de esa cima y hora; muestra la diferencia o "sin pronóstico para esa hora". No muestres "precisión global" con pocos reportes; indica cuántos hay.
+
+## 7.4 ASISTENTE (/app/asistente) — medio
+- ChatWindow: historial de sesión, envío con Enter, estados enviando/error/reintentar, scroll al último mensaje, aria-live para respuestas nuevas, selector de contexto ("Elegir cima o distrito").
+- ProposedActionCard: si la respuesta trae proposed_action, muestra una tarjeta con el resumen y botones "Cancelar" / "Confirmar" y el texto "Nada se ejecuta sin tu confirmación". Acciones permitidas: create_field_report (abre ReportForm prellenado, el usuario lo envía), open_peak, show_on_map. Ignora cualquier otro type.
+- SourcesList: cima o distrito y hora del pronóstico en que se basó cada respuesta.
+- VoiceInput (opcional): Web Speech API del navegador (es-PE), detectada por característica; si no existe, no se muestra. Sin guardar audio. Visualización de onda mientras graba y botón de cancelar.
+- SuggestedQuestions desde data/copy.ts. Aviso permanente: "El asistente redacta a partir de datos del modelo y puede equivocarse."
+
+## 7.5 MODELO (/app/modelo) — bajo, honesto
+- HowItWorks: diagrama SVG (GFS 27 km + relieve → modelo → mapa 3 km). Aclara que se entrenó con simulaciones de referencia a 3 km y que en uso recibe el GFS de Open-Meteo solo como entrada.
+- MetricsCard: puntaje vs línea base, tiempo de inferencia y model_version; lo no medido, "PENDIENTE".
+- Limitations: zona válida, estimación y no observación, error posible en eventos extremos, no reemplaza a SENAMHI ni a un guía, límites de distritos referenciales.
+
+## 7.6 SHELL
+- IconRail fija en desktop con 5 ítems (Mapa, Cumbres, Campo, Asistente, Modelo) con tooltip; MobileTabBar en móvil.
+- TopBar: título de la vista, buscador Ctrl K (CommandPalette sobre cimas, distritos y vistas) y botón "Preguntar al asistente".
+- StaleDataBanner: si el run tiene más de 12 h, "Pronóstico de hace X h". ErrorBoundary por módulo.
+
+# 8. DISEÑO
+- Tema oscuro casi negro, editorial, coherente con la landing. Paneles ink-900 con borde blanco al 10 % y blur. Acento frío (glacier) definido como token único para poder cambiarlo.
+- Titulares en MAYÚSCULAS bold (Montserrat); cuerpo Inter; etiquetas de metadatos en monoespaciada pequeña y mayúsculas. Números grandes para índices.
+- Semáforo: bajo / medio / alto con ícono y texto además del color.
+- Mobile first, verificado en 360, 768 y 1280 px. Respeta prefers-reduced-motion.
+
+# 9. CALIDAD
+- Accesibilidad: HTML semántico, un h1 por vista, contraste AA, foco visible, skip link, todo operable con teclado (TimelineBar, CompareSlider, CommandPalette, mapa con alternativa de lista).
+- Rendimiento: MapLibre y Recharts dinámicos; canvas redibujado solo al cambiar variable u hora; grillas cacheadas.
+- Seguridad: nada de service_role; escapar chat y notas (sin dangerouslySetInnerHTML); límites de longitud.
+- SEO: title y description centrados en Wayra, Open Graph, favicon, lang="es".
+- Tests (Vitest):
+  1. grid.ts: fila 0 (sur) queda abajo y las esquinas del canvas coinciden con los bounds.
+  2. U/V → velocidad y dirección desde donde sopla.
+  3. UTC → hora de Perú.
+  4. Zod rechaza grillas que no sean 70×35 (Wayra) o 17×13 (GFS).
+  5. zonalStats: un polígono de prueba devuelve media, mín y máx esperados sobre una grilla sintética.
+  6. Agrupación de horas consecutivas 'bajo' y comparación de dos horarios en DeparturePlanner.
+  7. TimelineBar, CompareSlider y CommandPalette operables con teclado.
+  8. El mock genera grillas con dimensiones correctas y el factory elige el adaptador según la variable.
+  9. ProposedActionCard ignora tipos de acción no permitidos.
+
+# 10. ENTREGABLES
+1. Árbol de carpetas y luego código archivo por archivo, empezando por types/, lib/ (grid, units, colorScales, zonalStats, schemas, data-source) y data/.
+2. Generador de mocks y datos en public/fallback/, marcados como ejemplo.
+3. README: descripción, instalación, variables de entorno, scripts, decisiones técnicas, cómo pasar de mock a live y despliegue en Vercel.
+4. Checklist final: métricas reales, URLs de Supabase y API, cimas con coordenadas verificadas, fuente y año de los límites de distritos, atribuciones del mapa, link a la landing.

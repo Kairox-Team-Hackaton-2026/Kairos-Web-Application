@@ -1,0 +1,160 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+@import "bootstrap-icons/font/bootstrap-icons.css";
+
+:root {
+  color-scheme: dark;
+  --ink-950: #050607;
+  --ink-900: #0a0c0f;
+  --ink-800: #12151a;
+  --ink-700: #1a1f27;
+  --ink-600: #242b35;
+  --ink-500: #3a4352;
+  --ink-400: #5c6778;
+  --ink-300: #8b93a1;
+  --ink-200: #b8bec8;
+  --ink-100: #e2e5ea;
+  --ink-50: #f4f5f7;
+  --glacier-50: #f0f9fb;
+  --glacier-100: #d9f0f5;
+  --glacier-200: #b3e0ea;
+  --glacier-300: #7ec8d9;
+  --glacier-400: #4aadc4;
+  --glacier-500: #2f91a8;
+  --glacier-600: #27748c;
+  --glacier-700: #245e72;
+  --glacier-800: #234e5e;
+  --glacier-900: #214250;
+  --risk-bajo: #2ea06e;
+  --risk-medio: #dcb43c;
+  --risk-alto: #d24632;
+  --bg: var(--ink-950);
+  --fg: #f2f4f7;
+  --muted: rgba(242, 244, 247, 0.55);
+  --panel: rgba(10, 12, 15, 0.72);
+  --panel-border: rgba(255, 255, 255, 0.1);
+  --accent: var(--glacier-400);
+  --accent-fg: #041016;
+  --surface: var(--ink-900);
+  --ring: var(--glacier-400);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --fg: #12151a;
+  --muted: rgba(18, 21, 26, 0.55);
+  --panel: rgba(255, 255, 255, 0.88);
+  --panel-border: rgba(10, 12, 15, 0.1);
+  --accent: var(--glacier-600);
+  --accent-fg: #ffffff;
+  --surface: #ffffff;
+  --ring: var(--glacier-500);
+}
+
+@theme inline {
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+  --color-ink-600: var(--ink-600);
+  --color-ink-500: var(--ink-500);
+  --color-ink-400: var(--ink-400);
+  --color-ink-300: var(--ink-300);
+  --color-ink-200: var(--ink-200);
+  --color-ink-100: var(--ink-100);
+  --color-ink-50: var(--ink-50);
+  --color-glacier-50: var(--glacier-50);
+  --color-glacier-100: var(--glacier-100);
+  --color-glacier-200: var(--glacier-200);
+  --color-glacier-300: var(--glacier-300);
+  --color-glacier-400: var(--glacier-400);
+  --color-glacier-500: var(--glacier-500);
+  --color-glacier-600: var(--glacier-600);
+  --color-glacier-700: var(--glacier-700);
+  --color-glacier-800: var(--glacier-800);
+  --color-glacier-900: var(--glacier-900);
+  --color-risk-bajo: var(--risk-bajo);
+  --color-risk-medio: var(--risk-medio);
+  --color-risk-alto: var(--risk-alto);
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-muted: var(--muted);
+  --color-panel: var(--panel);
+  --color-panel-border: var(--panel-border);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-surface: var(--surface);
+  --font-sans: var(--font-jakarta);
+  --font-display: var(--font-jakarta);
+  --font-mono: var(--font-geist-mono);
+  --tracking-heading: -0.03em;
+  --tracking-display: -0.05em;
+  --tracking-label: 0.08em;
+}
+
+html {
+  background: var(--bg);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+html[data-theme="light"] {
+  scrollbar-color: rgba(10, 12, 15, 0.25) transparent;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(74, 173, 196, 0.35);
+  color: white;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.panel-glass {
+  background: color-mix(in oklab, var(--panel) 88%, transparent);
+  border: 1px solid color-mix(in oklab, var(--panel-border) 80%, transparent);
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15);
+  border-radius: 1.25rem;
+}
+
+.label-meta {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  background: rgba(0, 0, 0, 0.45) !important;
+  color: rgba(255, 255, 255, 0.75) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

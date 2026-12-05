@@ -1,0 +1,89 @@
+🎯 El Desafío Central
+El hackathon propone un reto climático muy concreto para los Andes peruanos: crear un modelo de Inteligencia Artificial que convierta un pronóstico climático global "borroso" en un mapa de alta resolución (3 km) para cualquier valle andino, y que lo haga en una fracción de segundo.
+
+El problema es que hoy hay que elegir entre:
+
+Pronóstico global (GFS): rápido y gratis, pero con celdas de 27 km que no distinguen un valle de un nevado.
+
+Modelo físico regional: preciso (3 km), pero requiere horas de cómputo y especialistas.
+
+La IA debe lograr lo mejor de ambos: detalle de 3 km con velocidad de segundos.
+
+🧩 Dos Componentes Obligatorios
+El Modelo (Kaggle): Entrenar un modelo solo con la data oficial, competir en un leaderboard y entregar 2 submissions finales.
+
+El Producto: Usar ese mismo modelo entrenado en una aplicación real. El producto debe recibir el pronóstico GFS actual de Open-Meteo y devolver mapas de 3 km útiles para un usuario concreto.
+
+Regla clave: No vale un producto sin el modelo, ni un modelo "decorativo". El modelo debe estar en el centro del producto.
+
+👥 ¿A Quién le Sirve?
+El documento sugiere usuarios concretos con decisiones reales:
+
+Agricultores: alerta de heladas por zona.
+
+Andinistas y guías: viento y frío en la ruta.
+
+Municipalidades: reportes de riesgo por distrito.
+
+Turismo (o tu idea): mejores horas para cada atractivo.
+
+📦 Cuatro Entregables Obligatorios
+Kaggle: Las 2 submissions finales.
+
+Repositorio: Código y modelo reproducible.
+
+Producto: Link al aplicativo o README para correrlo en local.
+
+Video Pitch: Presentación de la solución.
+
+Sin los cuatro, el equipo no pasa a la preselección.
+
+⚖️ Evaluación (Dos Etapas)
+Etapa 1 (hasta el 8 dic): Preselección con rúbrica. Eligen entre 6 y 8 finalistas.
+
+Etapa 2 (sábado 12 dic): Final presencial con pitch en vivo ante el jurado de IA-PUCP.
+
+Puntaje:
+
+35 pts: Score privado en Kaggle (proporcional al mejor).
+
+20 pts: Valor para el usuario (usuario concreto y decisión real).
+
+15 pts: Uso del modelo y funcionamiento de punta a punta.
+
+10 pts: Originalidad de la idea.
+
+10 pts: Reproducibilidad.
+
+10 pts: Video pitch.
+
+📅 Fechas Clave (3 semanas)
+23 nov: Kickoff virtual (7:00 p.m.).
+
+7 dic: Cierre de inscripciones (23:59).
+
+8 dic: Cierre de Kaggle y entregables (23:59).
+
+10 dic: Anuncio de finalistas.
+
+12 dic: Final presencial en el auditorio FACI (2 a 5 p.m.).
+
+🛠️ Lo que les Dan (No empiezan de cero)
+Kaggle: Data oficial, métrica y starter notebook con baseline ≈ 0.40.
+
+Guía y mentores: Disponibles del 24 nov al 8 dic (citas virtuales de 20-30 min).
+
+Repositorio oficial: Plantilla con gfs_forecast.py y un producto de ejemplo funcional.
+
+Premio: Summer Camp en IA del Grupo IA-PUCP para el primer puesto. Certificados para finalistas y participantes.
+
+🏆 Premios
+Primer puesto: Acceso directo al Summer Camp en IA del Grupo IA-PUCP + certificado de 1er lugar.
+
+Finalistas: Certificado de reconocimiento.
+
+Participantes: Certificado de participación al completar los 4 entregables.
+
+🧠 Mentores
+Hay 7 mentores con perfiles variados (modelado/ML, estrategia de competencia, prototipado, full stack, producto/MVP, pitch y modelo de negocio). Las mentorías son opcionales, virtuales y con cita previa.
+

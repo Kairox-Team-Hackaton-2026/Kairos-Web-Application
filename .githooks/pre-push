@@ -1,0 +1,36 @@
+#!/bin/sh
+# Bloquea force-push a main/master y re-escanea el árbol antes de subir.
+set -e
+
+remote="$1"
+url="$2"
+
+# Rechazar push --force / --force-with-lease a ramas protegidas
+while read -r local_ref local_sha remote_ref remote_sha
+do
+  if [ -z "$local_ref" ]; then
+    continue
+  fi
+  branch="${remote_ref##*/}"
+  case "$branch" in
+    main|master)
+      # force push: remote_sha no es cero y local no es ancestro (git envía 40 ceros en delete)
+      zeros="0000000000000000000000000000000000000000"
+      if [ "$local_sha" = "$zeros" ]; then
+        echo "⛔ pre-push: no se permite borrar $branch en remoto"
+        exit 1
+      fi
+      if [ "$remote_sha" != "$zeros" ] && [ -n "$remote_sha" ]; then
+        # Detectar rewrite: si remote_sha no está en el historial local hacia local_sha
+        if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+          echo "⛔ pre-push: force-push / rewrite de historial bloqueado en $branch"
+          echo "   Usa un PR. Contacta a un admin si es emergencia."
+          exit 1
+        fi
+      fi
+      ;;
+  esac
+done
+
+node scripts/security-scan.mjs
+echo "pre-push OK → $remote $url"
