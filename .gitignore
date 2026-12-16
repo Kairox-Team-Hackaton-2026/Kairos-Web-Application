@@ -31,7 +31,6 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # env files (can opt-in for committing if needed)
-.env*
 !.env.example
 
 # secrets / credentials
@@ -50,3 +49,4 @@ next-env.d.ts
 
 # geojson source download (filtrado queda en public/data)
 tmp-geo/
+config.bat
